@@ -94,9 +94,14 @@ object DbKeyStore {
             }
             return unwrap(String(raw, Charsets.UTF_8), level)
         }
+        val effectiveLevel = if (!isWindows() && level == DbEncryptionLevel.NORMAL) {
+            DbEncryptionLevel.LOOSE
+        } else {
+            level
+        }
         val fresh = ByteArray(32).also { SecureRandom().nextBytes(it) }
         file.parentFile?.mkdirs()
-        writeWrapAtomically(file, fresh, level)
+        writeWrapAtomically(file, fresh, effectiveLevel)
         return fresh
     }
 
