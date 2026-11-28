@@ -1,7 +1,13 @@
 name: Publish server image
 on:
   push:
-    tags: ['server-v*.*.*']
+    branches: [ main ]
+    paths:
+      - 'server/**'
+      - 'desktop/src/main/kotlin/**'
+      - 'Dockerfile'
+      - 'version.txt'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +17,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}
+      desktop_version: ${{ steps.version.outputs.desktop_version }}
       image: ${{ steps.version.outputs.image }}
     steps:
       - uses: actions/checkout@v6
@@ -22,8 +29,10 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             [[ "$GITHUB_REF_NAME" == "server-v$version" ]]
           fi
+          desktop_version=$(head -n 1 version.txt | tr -d '\r\n')
           owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
           echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "desktop_version=$desktop_version" >> "$GITHUB_OUTPUT"
           echo "image=ghcr.io/${owner}/yunx-server" >> "$GITHUB_OUTPUT"
   verify:
     uses: ./.github/workflows/ci.yml
@@ -71,10 +80,12 @@ jobs:
         env:
           IMAGE: ${{ needs.version.outputs.image }}
           VERSION: ${{ needs.version.outputs.version }}
+          DESKTOP_VERSION: ${{ needs.version.outputs.desktop_version }}
         run: |
           docker buildx imagetools create \
             --tag "$IMAGE:$VERSION" \
+            --tag "$IMAGE:desktop-$DESKTOP_VERSION" \
             --tag "$IMAGE:latest" \
             "$IMAGE:$VERSION"-amd64 \
             "$IMAGE:$VERSION"-arm64
-          docker buildx imagetools inspect "$IMAGE:$VERSION"
+          docker buildx imagetools inspect "$IMAGE:latest"

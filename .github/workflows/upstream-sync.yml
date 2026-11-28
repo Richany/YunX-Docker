@@ -1,0 +1,82 @@
+name: Upstream sync check
+
+on:
+  schedule:
+    # 每天 UTC 19:00（北京时间次日凌晨 03:00）自动巡逻检查上游新版本
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  check-and-sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 拉取本仓库完整历史
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - name: 检查上游 tidain/YunX-Desktop 最新版本并尝试同步
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          current_ver=$(head -n 1 version.txt | tr -d '\r\n ')
+          echo "当前同步的上游版本: $current_ver"
+
+          git remote add desktop-upstream https://github.com/tidain/YunX-Desktop.git
+          git fetch desktop-upstream --tags --quiet
+
+          latest_tag=$(git tag -l 'v*' --sort=-v:refname | head -n 1)
+          latest_ver="${latest_tag#v}"
+          echo "上游最新版本标签: $latest_tag ($latest_ver)"
+
+          if [[ "$current_ver" == "$latest_ver" ]]; then
+            echo "已是上游最新版本 ($latest_ver)，本次巡逻结束。"
+            exit 0
+          fi
+
+          branch="sync/upstream-${latest_ver}"
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+            echo "同步分支 $branch 已存在，跳过重复创建。"
+            exit 0
+          fi
+
+          git switch -c "$branch"
+          if git merge --no-edit "$latest_tag"; then
+            # 同步更新服务端垫片里的 APP_VERSION 常量
+            shim="server/src/main/kotlin/com/yunx/server/shims/AppVersionShim.kt"
+            if [[ -f "$shim" ]]; then
+              sed -i "s/const val APP_VERSION: String = \".*\"/const val APP_VERSION: String = \"${latest_ver}\"/" "$shim"
+              if ! git diff --quiet "$shim"; then
+                git add "$shim"
+                git commit -m "chore(server): 更新 APP_VERSION 垫片至 ${latest_ver}"
+              fi
+            fi
+
+            git push -u origin "$branch"
+            gh pr create \
+              --base main \
+              --head "$branch" \
+              --title "feat: 自动同步上游 tidain/YunX-Desktop 至 ${latest_tag}" \
+              --body "检测到上游 \`tidain/YunX-Desktop\` 发布新版本 **${latest_tag}**（当前为 \`${current_ver}\`），已自动完成无冲突合并。请确认后运行 Server CI 并合并，合并后将自动构建推送最新 GHCR 镜像。"
+            echo "已自动创建同步 PR！"
+          else
+            conflicts=$(git diff --name-only --diff-filter=U | sed 's/^/- /')
+            git merge --abort
+            issue_title="上游 YunX-Desktop 发布新版 ${latest_tag}（存在合并冲突需处理）"
+            existing=$(gh issue list --state open --search "$issue_title" --json number --jq 'length')
+            if [[ "$existing" == "0" ]]; then
+              gh issue create \
+                --title "$issue_title" \
+                --body "$(printf '检测到上游 `tidain/YunX-Desktop` 发布 **%s**（当前为 `%s`），自动合并遇到以下冲突文件，已安全取消合并以保护 `main`：\n\n%s\n\n请在本地分支 `sync/upstream-%s` 解决冲突后提 PR。' "$latest_tag" "$current_ver" "$conflicts" "$latest_ver")"
+            fi
+            echo "存在冲突，已发 Issue 提醒并安全退出。"
+          fi

@@ -1,6 +1,6 @@
 services:
   yunx:
-    image: "${YUNX_IMAGE:-muzileee/yunx-server:latest}"
+    image: "${YUNX_IMAGE:-ghcr.io/richany/yunx-server:latest}"
     pull_policy: always
     user: "${APP_UID:-1000}:${APP_GID:-1000}"
     restart: unless-stopped
