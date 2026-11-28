@@ -18,11 +18,20 @@ interface ExternalDownloadEngine {
     fun start(directory: File): Int
     fun settingsSignature(): String
     fun applyRuntimeConfig(maxRunning: Int): Int?
-    fun createTask(url: String, saveDir: String, fileName: String, headers: Map<String, String>, connections: Int, label: String): String
+    fun createTask(
+        url: String,
+        saveDir: String,
+        fileName: String,
+        headers: Map<String, String>,
+        connections: Int,
+        label: String,
+        trackers: List<String> = emptyList()
+    ): String
     fun pauseTask(id: String)
     fun continueTask(id: String)
     fun deleteTask(id: String)
     fun taskStatus(id: String): TaskView
+    fun taskError(id: String): String? = null
     fun taskConnections(id: String): Int?
     fun taskDetail(id: String): TaskDetail
 }
