@@ -1,3 +1,9 @@
+> [!NOTE]
+> **个人自用维护说明（Fork）**
+> - 本仓库复刻自 [mu-zi-lee/YunX-Docker](https://github.com/mu-zi-lee/YunX-Docker)，并跟进同步上游 [tidain/YunX-Desktop](https://github.com/tidain/YunX-Desktop)（当前已同步至 **`v1.3.4`**，并配置每日定时巡逻上游新版本）。
+> - 本分支专注维护 **NAS / Linux Docker 网页版**，通过 GitHub Actions 自动构建 `amd64` / `arm64` 双架构镜像并发布至 GHCR：**`ghcr.io/richany/yunx-server:latest`**（同时提供 `:0.3.0`、`:desktop-1.3.4` 标签）。
+> - 本仓库完整沿用 GNU AGPL-3.0 开源协议与原作者署名，衷心感谢 [CYQawa/YunX](https://github.com/CYQawa/YunX)、[tidain/YunX-Desktop](https://github.com/tidain/YunX-Desktop) 与 [mu-zi-lee/YunX-Docker](https://github.com/mu-zi-lee/YunX-Docker) 的开源贡献！
+
 <div align="center">
 
 <img src="desktop/src/main/resources/icon.png" width="88" alt="云析图标" />
