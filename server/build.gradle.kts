@@ -48,6 +48,9 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")
     implementation("org.xerial:sqlite-jdbc:3.47.1.0")
     implementation("org.json:json:20240303")
+    implementation("org.mp4parser:muxer:1.9.56") {
+        exclude(group = "junit", module = "junit")
+    }
     implementation("net.java.dev.jna:jna:5.14.0")
     implementation("net.java.dev.jna:jna-platform:5.14.0")
     testImplementation(kotlin("test-junit"))

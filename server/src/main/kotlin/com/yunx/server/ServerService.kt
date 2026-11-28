@@ -44,11 +44,11 @@ class ServerService(
     private val revisions = ConcurrentHashMap<String, Long>()
     private fun quark(): QuarkApi {
         var expected = credentials.credential("QUARK")
-        return QuarkApi().apply { cookieSink = { updated -> credentials.updateCookie("QUARK", expected, updated); expected = updated } }
+        return QuarkApi().apply { cookieSink = { updated, _ -> credentials.updateCookie("QUARK", expected, updated); expected = updated } }
     }
     private fun uc(): UCApi {
         var expected = credentials.credential("UC")
-        return UCApi().apply { cookieSink = { updated -> credentials.updateCookie("UC", expected, updated); expected = updated } }
+        return UCApi().apply { cookieSink = { updated, _ -> credentials.updateCookie("UC", expected, updated); expected = updated } }
     }
     private val github = GitHubApi(tokenProvider = { credentials.get("GITHUB").optString("accessToken") })
     private val githubBrowser = GitHubBrowser(github)

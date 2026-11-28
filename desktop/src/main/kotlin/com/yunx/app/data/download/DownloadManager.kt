@@ -7,6 +7,7 @@ import com.yunx.app.util.Log
 import com.yunx.app.util.LogRedactor
 import com.yunx.app.data.db.DownloadTaskDao
 import com.yunx.app.data.db.DownloadTaskEntity
+import com.yunx.app.data.gopeed.GopeedEngine
 import com.yunx.app.data.preview.FfplayManager
 import com.yunx.app.data.security.FileCredentialCipher
 import com.yunx.app.data.security.CredentialCipher
@@ -1349,7 +1350,7 @@ class DownloadManager(
             return
         }
         // 引擎不可用：P2P 任务没有退路（内置下载器无法执行），按统一文案落失败；HTTP 任务回退内置
-        if (!GopeedEngine.isInstalled() || !engineEnabledProvider()) {
+        if (externalEngine == null || !engine.isInstalled() || !engineEnabledProvider()) {
             if (isP2P) {
                 val reason = p2pBlockReason(true) ?: "下载引擎不可用"
                 dao.updateStatus(id, DownloadTaskEntity.STATUS_FAILED)
@@ -1366,9 +1367,9 @@ class DownloadManager(
             // ★ 引擎是「按需启动」的：点「继续」时它通常没在跑，此时查任务状态会因连不上而抛异常，
             //   被下面误判成「任务不存在」→ 白白重建一个（丢进度，引擎里还留下重复任务）。
             //   所以先按需把引擎拉起来，再问任务状态。
-            if (GopeedEngine.state.value != GopeedEngine.State.RUNNING) {
+            if (!engine.isRunning()) {
                 val started = runCatching {
-                    withContext(Dispatchers.IO) { GopeedEngine.start(engineBaseDir(effectiveSaveDir(task))) }
+                    withContext(Dispatchers.IO) { engine.start(engineBaseDir(effectiveSaveDir(task))) }
                 }.isSuccess
                 if (started) {
                     // 引擎刚拉起：清掉配置签名缓存，让同步循环把并发/连接数/代理重新下发一次
@@ -1379,11 +1380,11 @@ class DownloadManager(
                 }
             }
             val existing = runCatching {
-                withContext(Dispatchers.IO) { GopeedEngine.taskStatus(engineId) }
+                withContext(Dispatchers.IO) { engine.taskStatus(engineId) }
             }.getOrNull()
             if (existing != null && existing.status != GopeedEngine.TaskStatus.ERROR) {
                 val ok = runCatching {
-                    withContext(Dispatchers.IO) { GopeedEngine.continueTask(engineId) }
+                    withContext(Dispatchers.IO) { engine.continueTask(engineId) }
                 }.isSuccess
                 if (ok) {
                     engineTaskIds[id] = engineId
